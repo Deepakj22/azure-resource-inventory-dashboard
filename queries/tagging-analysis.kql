@@ -1,0 +1,25 @@
+// Tagging Analysis Query
+// Purpose: Analyze resource tagging for ownership and governance
+// Output: Untagged resources count and tag value distribution
+// Parameters: subscriptionSelector (string array, optional)
+
+let selectedSubscriptions = subscriptionSelector;
+Resources
+| where type != "microsoft.resources/subscriptions"
+  and type != "microsoft.resources/resourcegroups"
+| where array_length(selectedSubscriptions) == 0 or subscriptionId in (selectedSubscriptions)
+| extend owner = tostring(tags.Owner),
+         environment = tostring(tags.Environment),
+         costCenter = tostring(tags.CostCenter),
+         project = tostring(tags.Project),
+         tagNameList = bag_keys(tags)
+| summarize resourceCount = count(),
+          withOwner = countif(isnotempty(owner)),
+          withoutOwner = countif(isempty(owner)),
+          withEnv = countif(isnotempty(environment)),
+          withoutEnv = countif(isempty(environment)),
+          withCostCenter = countif(isnotempty(costCenter)),
+          withoutCostCenter = countif(isnotempty(costCenter) or isempty(costCenter))
+          by tostring(toscalar(isempty(tags), "Untagged", "Tagged"))
+| project Type = iff(resourceCount > 0, "Tagged", "Untagged"),
+          Count = resourceCount

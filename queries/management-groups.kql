@@ -1,0 +1,16 @@
+// Management Groups Query
+// Purpose: Retrieve management group hierarchy for filtering and navigation
+// Output: List of management groups with display names and depths
+
+ResourceContainers
+| where type == "microsoft.management/managementGroups"
+| extend displayName = tostring(properties.displayName),
+         parentId = tostring(properties.parentId),
+         depth = tostring(properties.depth),
+         mgId = tostring(name)
+| project managementGroupId = mgId,
+          displayName,
+          parentId,
+          depth,
+          path = strcat(displayName, " (", mgId, ")")
+| order by depth asc, displayName asc

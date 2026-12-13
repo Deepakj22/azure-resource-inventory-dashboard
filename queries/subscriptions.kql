@@ -1,0 +1,22 @@
+// Subscriptions Query
+// Purpose: Retrieve subscriptions within selected management group(s)
+// Output: Subscription details for filtering and inventory
+// Parameters: managementGroupSelector (string, optional)
+
+ResourceContainers
+| where type == "microsoft.resources/subscriptions"
+| extend mgId = tostring(properties.managementGroupId),
+         displayName = tostring(name),
+         state = tostring(properties.state),
+         startDate = todatetime(properties.registrationDate),
+         billingSubscriptionId = tostring(properties.billingSubscriptionId)
+| extend isChildOfSelectedMG = mgId in (~managementGroupSelector)
+         or string_length(managementGroupSelector) == 0
+         or mgId startswith tostring(split(managementGroupSelector, "/")[1])
+| where isChildOfSelectedMG
+| project subscriptionId = tostring(subscriptionId),
+          displayName,
+          managementGroupId = mgId,
+          state,
+          startDate,
+          billingSubscriptionId

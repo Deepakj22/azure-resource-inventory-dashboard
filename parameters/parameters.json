@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceId": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource ID of the Log Analytics workspace"
+      }
+    },
+    "workbookName": {
+      "type": "string",
+      "defaultValue": "Azure Resource Inventory",
+      "metadata": {
+        "description": "Name of the workbook"
+      }
+    },
+    "managementGroupSelector": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Default management group scope for inventory queries"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Location for the workbook"
+      }
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Tags to apply to the workbook"
+      }
+    }
+  },
+  "resources": []
+}

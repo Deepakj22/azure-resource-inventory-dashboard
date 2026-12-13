@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceId": {
+      "type": "string",
+      "exampleValue": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/rg-monitoring/providers/Microsoft.OperationalInsights/workspaces/wo-cencora-inventory",
+      "metadata": {
+        "description": "Resource ID of the Log Analytics workspace"
+      }
+    },
+    "workbookName": {
+      "type": "string",
+      "exampleValue": "Azure Resource Inventory - Cencora",
+      "defaultValue": "Azure Resource Inventory",
+      "metadata": {
+        "description": "Name of the workbook"
+      }
+    },
+    "managementGroupSelector": {
+      "type": "string",
+      "exampleValue": "providers/Microsoft.Management/managementGroups/cencora-root",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Default management group scope for inventory queries (full resource ID)"
+      }
+    },
+    "location": {
+      "type": "string",
+      "exampleValue": "eastus",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Location for the workbook"
+      }
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "exampleValue": {
+        "Environment": "Production",
+        "Project": "Observability",
+        "Owner": "Platform Team"
+      },
+      "metadata": {
+        "description": "Tags to apply to the workbook"
+      }
+    }
+  }
+}

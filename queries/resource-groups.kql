@@ -1,0 +1,22 @@
+// Resource Groups Query
+// Purpose: Retrieve resource groups within selected subscriptions
+// Output: Resource group list for filtering and inventory
+// Parameters: subscriptionSelector (string array, optional)
+
+Resources
+| where type == "microsoft.resources/resourcegroups"
+| extend subscriptionId = subscriptionId,
+         rgName = tostring(name),
+         location = tostring(location),
+         provisioningState = tostring(properties.provisioningState),
+         createdOn = todatetime(properties.systemData.createdAt),
+         updatedOn = todatetime(properties.systemData.lastModifiedAt)
+| where array_length(subscriptionSelector) == 0
+     or subscriptionId in (subscriptionSelector)
+| project resourceGroupName = rgName,
+          subscriptionId,
+          location,
+          provisioningState,
+          createdOn,
+          updatedOn,
+          tags

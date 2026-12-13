@@ -1,0 +1,194 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "workspaceId": {
+      "type": "string",
+      "metadata": {
+        "description": "Resource ID of the Log Analytics workspace"
+      }
+    },
+    "workbookName": {
+      "type": "string",
+      "defaultValue": "Azure Resource Inventory",
+      "metadata": {
+        "description": "Name of the workbook"
+      }
+    },
+    "managementGroupSelector": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Default management group scope for inventory queries"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Location for the workbook"
+      }
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Tags to apply to the workbook"
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Insights/workbooks",
+      "apiVersion": "2022-10-01",
+      "name": "[parameters('workbookName')]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]",
+      "properties": {
+        "displayName": "Azure Resource Inventory",
+        "serializedData": {
+          "version": "Notebook/1.0",
+          "items": [
+            {
+              "type": "text",
+              "content": {
+                "text": "# Azure Resource Inventory Dashboard\n\nProvides comprehensive inventory of Azure resources within management group scope.\n\n## Usage\n\n1. Select a **Management Group** to scope the inventory\n2. Filter by **Subscription** and **Resource Group** as needed\n3. Review resource counts, distributions, and ownership\n\n---"
+              }
+            },
+            {
+              "type": "parameters",
+              "content": {
+                "parameters": [
+                  {
+                    "type": "workspaceQueryParameter",
+                    "name": "managementGroupSelector",
+                    "label": "Management Group",
+                    "defaultValue": "[parameters('managementGroupSelector')]",
+                    "description": "Select management group scope"
+                  },
+                  {
+                    "type": "workspaceQueryParameter",
+                    "name": "subscriptionSelector",
+                    "label": "Subscriptions",
+                    "defaultValue": "[]",
+                    "description": "Filter by subscriptions (optional)"
+                  },
+                  {
+                    "type": "workspaceQueryParameter",
+                    "name": "resourceGroupSelector",
+                    "label": "Resource Groups",
+                    "defaultValue": "[]",
+                    "description": "Filter by resource groups (optional)"
+                  },
+                  {
+                    "type": "timeRangeParameter",
+                    "name": "timeRange",
+                    "defaultValue": "P30D",
+                    "label": "Time Range"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "ResourceContainers\n| where type == \"microsoft.resources/subscriptions\"\n| extend mgId = tostring(properties.managementGroupId)\n| where mgId in (~managementGroupSelector) or string_length(tostring(managementGroupSelector)) == 0\n| summarize count() by mgId\n| render barchart",
+                "size": "small"
+              },
+              "position": [0, 3],
+              "style": {
+                "containerStyle": "row"
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "// Summary Metrics\nResources\n| where type != \"microsoft.resources/subscriptions\" and type != \"microsoft.resources/resourcegroups\"\n| extend subscriptionId = subscriptionId\n| where array_length(subscriptionSelector) == 0 or subscriptionId in (subscriptionSelector)\n| summarize totalResources = count(),\n          resourcesByType = dcount(type)\n| extend avgResourcesPerType = round(totalResources / iff(resourcesByType > 0, resourcesByType, 1), 2)\n| project totalResources, resourcesByType, avgResourcesPerType\n| evaluate pivot(column_ifempty('totalResources', 'Value'), column_ifempty('resourcesByType', 'Metric'), 'totalResources')",
+                "size": "medium"
+              },
+              "position": [0, 4],
+              "style": {
+                "containerStyle": "row"
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "// Summary Metrics Tile View\nResources\n| where type != \"microsoft.resources/subscriptions\" and type != \"microsoft.resources/resourcegroups\"\n| extend subscriptionId = subscriptionId\n| where array_length(subscriptionSelector) == 0 or subscriptionId in (subscriptionSelector)\n| summarize totalResources = count(),\n          computeResources = countif(type startswith \"microsoft.compute\"),\n          storageResources = countif(type startswith \"microsoft.storage\"),\n          networkResources = countif(type startswith \"microsoft.network\"),\n          databaseResources = countif(type contains \"database\" or type startswith \"microsoft.sql\" or type startswith \"microsoft.cosmosdb\")\n| project totalResources, computeResources, storageResources, networkResources, databaseResources",
+                "size": "medium"
+              },
+              "position": [1, 4],
+              "style": {
+                "containerStyle": "row"
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "// Resource Inventory\nlet selectedSubscriptions = subscriptionSelector;\nlet selectedResourceGroups = resourceGroupSelector;\nResources\n| where type != \"microsoft.resources/subscriptions\" and type != \"microsoft.resources/resourcegroups\"\n| extend subscriptionId = subscriptionId,\n         resourceGroupName = tostring(properties.resourceGroup),\n         location = tostring(location),\n         provisioningState = tostring(properties.provisioningState),\n         sku = iff(isnotempty(properties.sku), tostring(properties.sku.name), \"N/A\")\n| where array_length(selectedSubscriptions) == 0 or subscriptionId in (selectedSubscriptions)\n| where array_length(selectedResourceGroups) == 0 or resourceGroupName in (selectedResourceGroups)\n| project ResourceName = name,\n          ResourceType = type,\n          Subscription = subscriptionId,\n          ResourceGroup = resourceGroupName,\n          Location = location,\n          State = provisioningState,\n          SKU = sku\n| order by ResourceType, Subscription, ResourceGroup",
+                "size": "large"
+              },
+              "position": [2, 3, 4, 1],
+              "style": {
+                "containerStyle": "customSize"
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "// Resources by Region\nResources\n| where type != \"microsoft.resources/subscriptions\" and type != \"microsoft.resources/resourcegroups\"\n| extend subscriptionId = subscriptionId\n| where array_length(subscriptionSelector) == 0 or subscriptionId in (subscriptionSelector)\n| summarize resourceCount = count() by location\n| order by resourceCount desc\n| render timechart",
+                "size": "small"
+              },
+              "position": [0, 5],
+              "style": {
+                "containerStyle": "row"
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "// Resources by Type Category\nResources\n| where type != \"microsoft.resources/subscriptions\" and type != \"microsoft.resources/resourcegroups\"\n| extend typeCategory = case(\n    type startswith \"microsoft.compute/\", \"Compute\",\n    type startswith \"microsoft.storage/\", \"Storage\",\n    type startswith \"microsoft.network/\", \"Networking\",\n    type startswith \"microsoft.sql/\", \"SQL Database\",\n    type startswith \"microsoft.cosmosdb/\", \"Cosmos DB\",\n    type startswith \"microsoft.keyvault/\", \"Security - Key Vault\",\n    type startswith \"microsoft.insights/\", \"Monitoring\",\n    type startswith \"microsoft.appservice/\", \"App Service\",\n    type startswith \"microsoft.container/\", \"Containers\",\n    type startswith \"microsoft.virtualmachine/\", \"Virtual Machines\",\n    type startswith \"microsoft.logic/\", \"Logic Apps\",\n    \"Other\"\n)\n| summarize resourceCount = count() by typeCategory\n| order by resourceCount desc\n| render piechart",
+                "size": "small"
+              },
+              "position": [1, 5],
+              "style": {
+                "containerStyle": "row"
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "// Provisioning State Summary\nResources\n| where type != \"microsoft.resources/subscriptions\" and type != \"microsoft.resources/resourcegroups\"\n| extend provisioningState = tostring(properties.provisioningState)\n| summarize resourceCount = count() by provisioningState\n| order by resourceCount desc",
+                "size": "small"
+              },
+              "position": [2, 5],
+              "style": {
+                "containerStyle": "row"
+              }
+            },
+            {
+              "type": "query",
+              "content": {
+                "query": "// Tagging Compliance\nResources\n| where type != \"microsoft.resources/subscriptions\" and type != \"microsoft.resources/resourcegroups\"\n| extend hasOwner = isnotempty(tags[\"Owner\"]),\n         hasEnvironment = isnotempty(tags[\"Environment\"]),\n         hasCostCenter = isnotempty(tags[\"CostCenter\"]),\n         totalTags = array_length(bag_keys(tags)),\n         tagCount = iff(isnotempty(totalTags), totalTags, 0)\n| summarize total = count(),\n          withOwner = countif(hasOwner),\n          withoutOwner = countif(not hasOwner),\n          withEnvironment = countif(hasEnvironment),\n          withoutEnvironment = countif(not hasEnvironment),\n          withCostCenter = countif(hasCostCenter),\n          withoutCostCenter = countif(not hasCostCenter)\n| extend ownershipCompliance = round(withOwner * 100.0 / total, 1) + \"%\",\n         environmentCompliance = round(withEnvironment * 100.0 / total, 1) + \"%\",\n         costCenterCompliance = round(withCostCenter * 100.0 / total, 1) + \"%\"",
+                "size": "medium"
+              },
+              "position": [0, 6],
+              "style": {
+                "containerStyle": "row"
+              }
+            }
+          ],
+          "metadata": {
+            "version": "1.0"
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "workbookId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Insights/workbooks', parameters('workbookName'))]"
+    }
+  }
+}

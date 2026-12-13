@@ -1,0 +1,34 @@
+// Main Resource Inventory Query
+// Purpose: Retrieve all Azure resources within management group scope
+// Output: Comprehensive resource inventory table
+// Parameters: managementGroupSelector, subscriptionSelector, resourceGroupSelector
+
+let selectedSubscriptions = subscriptionSelector;
+let selectedResourceGroups = resourceGroupSelector;
+Resources
+| where type != "microsoft.resources/subscriptions"
+  and type != "microsoft.resources/resourcegroups"
+| extend subscriptionId = subscriptionId,
+         resourceGroupName = tostring(properties.resourceGroup),
+         location = tostring(location),
+         provisioningState = tostring(properties.provisioningState),
+         sku = iff(isnotempty(properties.sku), tostring(properties.sku.name), "N/A"),
+         createdOn = todatetime(properties.systemData.createdAt),
+         updatedOn = todatetime(properties.systemData.lastModifiedAt),
+         managedBy = iff(isnotempty(managedBy), tostring(managedBy), "")
+| where array_length(selectedSubscriptions) == 0 or subscriptionId in (selectedSubscriptions)
+| where array_length(selectedResourceGroups) == 0 or resourceGroupName in (selectedResourceGroups)
+| project name,
+          resourceId,
+          type,
+          subscriptionId,
+          resourceGroupName,
+          location,
+          provisioningState,
+          sku,
+          managedBy,
+          createdOn,
+          updatedOn,
+          tags,
+          identity = iff(isnotempty(properties.identity), tostring(properties.identity.type), "None")
+| order by type asc, subscriptionId asc, resourceGroupName asc, name asc

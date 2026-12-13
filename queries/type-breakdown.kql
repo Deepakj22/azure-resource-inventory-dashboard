@@ -1,0 +1,39 @@
+// Resource Type Breakdown Query
+// Purpose: Categorize and count resources by type for visualization
+// Output: Counts grouped by resource type categories
+
+Resources
+| where type != "microsoft.resources/subscriptions"
+  and type != "microsoft.resources/resourcegroups"
+| extend typeCategory = case(
+    type startswith "microsoft.compute/", "Compute",
+    type startswith "microsoft.storage/", "Storage",
+    type startswith "microsoft.network/", "Networking",
+    type startswith "microsoft.sql/", "SQL Database",
+    type startswith "microsoft.documentdb/", "Cosmos DB (DocumentDB)",
+    type startswith "microsoft.cosmosdb/", "Cosmos DB",
+    type startswith "microsoft.databricks/", "Databricks",
+    type startswith "microsoft.keyvault/", "Security - Key Vault",
+    type startswith "microsoft.authorization/", "Security - RBAC",
+    type startswith "microsoft.insights/", "Monitoring",
+    type startswith "microsoft.appservice/", "App Service",
+    type startswith "microsoft.web/", "Web Apps",
+    type startswith "microsoft.container/", "Containers",
+    type startswith "microsoft.kubernetes/", "AKS",
+    type startswith "microsoft.virtualmachine/", "Virtual Machines",
+    type startswith "microsoft.logic/", "Logic Apps",
+    type startswith "microsoft.botservice/", "Bot Services",
+    type startswith "microsoft.eventgrid/", "Event Grid",
+    type startswith "microsoft.servicebus/", "Service Bus",
+    type startswith "microsoft.signalr/", "SignalR",
+    type startswith "microsoft.healthdataservices/", "Health Data Services",
+    type startswith "microsoft.iothub/", "IoT Hub",
+    type startswith "microsoft.media/", "Media Services",
+    type startswith "microsoft.notificationhubs/", "Notification Hubs",
+    type startswith "microsoft.purview/", "Purview",
+    type startswith "microsoft.synapse/", "Synapse",
+    type startswith "microsoft.streamanalytics/", "Stream Analytics",
+    "Other"
+)
+| summarize resourceCount = count() by typeCategory, resourceType = type
+| order by resourceCount desc
